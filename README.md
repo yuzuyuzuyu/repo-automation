@@ -36,9 +36,26 @@ expects the consumer checkout and `.github/maintenance.json` to exist; watchdog
 and security-scan check out the default branch themselves. Readiness requires no
 checkout. All scripts resolve from the downloaded, pinned action directory.
 
-Keep event triggers and concurrency in the caller. In particular, readiness runs
-on `pull_request_target`, Renovate `status` events, completion of the caller's
-`Renovate` workflow and manual dispatch. Never check out PR code in that job.
+Each repository declares the readiness triggers in its own workflow. Use
+`workflow_run` to run readiness after PR CI or Renovate completes, and keep
+Renovate status events and manual dispatch:
+
+```yaml
+on:
+  status:
+  workflow_run:
+    workflows: [CI, Renovate]
+    types: [completed]
+  workflow_dispatch:
+```
+
+Use the names from the caller's workflow files. In the
+[readiness workflow](.github/workflows/renovate-readiness.yml), the job condition
+selects PR CI completions, Renovate completions, `renovate/` statuses and manual
+runs. The job's concurrency group serializes status updates. In consumer repos,
+use the pinned `actions/readiness` step directly. It reads GitHub metadata and
+publishes the status on each PR's head commit. Keep PR code and artifacts out of
+the job because it has `statuses: write` permission.
 
 The reusable Renovate workflow requires these named values, forwarded explicitly
 so calls also work across owners:
