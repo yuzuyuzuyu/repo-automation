@@ -44,12 +44,14 @@ Renovate status events and manual dispatch:
 on:
   status:
   workflow_run:
-    workflows: [CI, Renovate]
+    workflows: [PR CI, Renovate]
     types: [completed]
   workflow_dispatch:
 ```
 
-Use the names from the caller's workflow files. In the
+Give pull requests their own CI workflow and listen to that workflow by name.
+Use shared job steps for PR and main CI so branch protection sees the same
+checks, and keep publication workflows listening to main CI. In the
 [readiness workflow](.github/workflows/renovate-readiness.yml), the job condition
 selects PR CI completions, Renovate completions, `renovate/` statuses and manual
 runs. The job's concurrency group serializes status updates. In consumer repos,

@@ -1,0 +1,43 @@
+name: CI test
+description: Run the shared CI steps for the test job.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: '3.15.2'
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: '26.14.0'
+        cache: npm
+    - name: Install development tools
+      shell: bash -e {0}
+      run: |
+        python -m venv .venv
+        .venv/bin/pip install --require-hashes -r requirements-dev.txt
+        npm ci --ignore-scripts
+    - name: Check production types and lint all Python
+      shell: bash -e {0}
+      run: |
+        .venv/bin/ruff check .
+        .venv/bin/ruff format --check .
+        .venv/bin/mypy src
+    - name: Test controllers and action wiring
+      shell: bash -e {0}
+      run: .venv/bin/python -m unittest discover -s tests -v
+    - name: Test the pinned Renovate action Docker arguments
+      env:
+        GH_TOKEN: ${{ github.token }}
+      shell: bash -e {0}
+      run: .venv/bin/python tests/check_renovate_action.py
+    - name: Test effective Renovate policy
+      shell: bash -e {0}
+      run: npm test
+    - name: Test pnpm bootstrapping in the pinned engine container
+      shell: bash -e {0}
+      run: node tests/check_tool_bootstrap.mjs
+    - name: Validate workflow syntax
+      shell: bash -e {0}
+      run: |
+        go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+        "$(go env GOPATH)/bin/actionlint"
