@@ -9,7 +9,7 @@ inputs:
     default: ''
   trivy-version:
     description: Pinned Trivy engine
-    default: v0.76.2
+    default: v0.77.0
 runs:
   using: composite
   steps:
