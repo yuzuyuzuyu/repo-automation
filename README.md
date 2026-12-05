@@ -74,11 +74,13 @@ never stored here or forwarded to other consumers. Installation tokens remain
 scoped to the invoking repository.
 
 For public repositories, `native-automerge: true` requires an enabled main-branch
-ruleset with strict up-to-date checks, project CI/build checks and
-`Dependency update safety` from GitHub Actions (integration ID 15368). Enable
-GitHub's **Allow auto-merge** setting. The runner fails its preflight if that
-protection is missing. Private repositories currently use daily bot-managed
-merges and pass `native-automerge: false` because their plan lacks those rulesets.
+ruleset with project CI/build checks and `Dependency update safety` from GitHub
+Actions (integration ID 15368). Require either strict up-to-date checks or a
+merge queue. With a merge queue, report the required checks on `merge_group`
+events too. Enable GitHub's **Allow auto-merge** setting. The runner verifies
+the required dependency safety check and the branch's merge protection.
+Private repositories currently use daily bot-managed merges and pass
+`native-automerge: false` because their plan lacks those rulesets.
 
 The `renovate-config` input is trusted operator configuration, not PR input.
 Consumers use it for local needs such as convex-googly-auth's exact

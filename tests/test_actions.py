@@ -68,6 +68,55 @@ class ActionTests(unittest.TestCase):
             self.assertEqual(posted["body"]["context"], "Dependency update safety")
             self.assertEqual(posted["body"]["state"], "success")
 
+    def test_native_automerge_requires_safety_check_with_strict_checks_or_queue(self):
+        workflow = ROOT / ".github/workflows/renovate-runner.yml"
+        steps = yaml.safe_load(workflow.read_text())["jobs"]["renovate"]["steps"]
+        step = next(
+            step
+            for step in steps
+            if step.get("name") == "Verify native automerge protection"
+        )
+
+        def required_checks(strict, integration_id=15368):
+            return {
+                "type": "required_status_checks",
+                "parameters": {
+                    "strict_required_status_checks_policy": strict,
+                    "required_status_checks": [
+                        {
+                            "context": "Dependency update safety",
+                            "integration_id": integration_id,
+                        }
+                    ],
+                },
+            }
+
+        merge_queue = {"type": "merge_queue"}
+        cases = [
+            ("strict checks", [required_checks(True)], 0),
+            ("merge queue", [merge_queue, required_checks(False)], 0),
+            ("loose checks", [required_checks(False)], 1),
+            ("missing safety check", [merge_queue], 1),
+            ("wrong integration", [merge_queue, required_checks(False, 42)], 1),
+        ]
+        for name, rules, expected in cases:
+            with self.subTest(name=name):
+                result = subprocess.run(
+                    ["bash", "-euo", "pipefail", "-c", "gh() { cat; }\n" + step["run"]],
+                    env={
+                        **os.environ,
+                        "GITHUB_REPOSITORY": "owner/caller",
+                        "DEFAULT_BRANCH": "main",
+                    },
+                    input=json.dumps(rules),
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(
+                    result.returncode, expected, result.stdout + result.stderr
+                )
+
     def test_scan_saves_state_before_dispatch_and_sarif_is_optional(self):
         action = yaml.safe_load((ROOT / "actions/security-scan/action.yml").read_text())
         steps = action["runs"]["steps"]

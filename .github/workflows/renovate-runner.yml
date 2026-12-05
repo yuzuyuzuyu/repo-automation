@@ -86,12 +86,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          gh api "repos/${GITHUB_REPOSITORY}/rules/branches/${DEFAULT_BRANCH}" |
-            jq -e 'any(.[];
+          rules=$(gh api "repos/${GITHUB_REPOSITORY}/rules/branches/${DEFAULT_BRANCH}")
+          if ! jq -e '
+            any(.[]; .type == "merge_queue") as $has_merge_queue |
+            any(.[];
               .type == "required_status_checks" and
-              .parameters.strict_required_status_checks_policy == true and
+              ($has_merge_queue or .parameters.strict_required_status_checks_policy == true) and
               any(.parameters.required_status_checks[];
-                .context == "Dependency update safety" and .integration_id == 15368))'
+                .context == "Dependency update safety" and .integration_id == 15368))
+          ' <<< "$rules" >/dev/null; then
+            echo "::error::Native automerge requires Dependency update safety from GitHub Actions and either strict up-to-date checks or a required merge queue."
+            exit 1
+          fi
         if: inputs.native-automerge
       - uses: renovatebot/github-action@6ade2f452bcca36cb9f578a9ca21cb1f16894fa5 # v48.0.1
         with:
