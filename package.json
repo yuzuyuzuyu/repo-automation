@@ -6,6 +6,6 @@
     "test": "node tests/renovate.mjs && node tests/docker_candidates.mjs"
   },
   "devDependencies": {
-    "renovate": "44.264.1"
+    "renovate": "45.23.2"
   }
 }
