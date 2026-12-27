@@ -6,6 +6,6 @@
     "test": "node tests/renovate.mjs && node tests/docker_candidates.mjs && node tests/ansible_collections.mjs"
   },
   "devDependencies": {
-    "renovate": "45.40.1"
+    "renovate": "45.51.0"
   }
 }
