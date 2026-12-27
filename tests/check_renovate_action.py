@@ -98,6 +98,7 @@ def main() -> None:
             "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}",
             "HOME": str(root),
             "DOCKER_ARGS_LOG": str(log),
+            "RENOVATE_ANSIBLE_COLLECTION_CHECKSUMS": "true",
             "RENOVATE_AUTOMATION_PATH": str(workspace / "automation"),
             "RENOVATE_CANDIDATE_STATE": str(
                 runner_temp / "renovate-candidates/state.json"
@@ -126,7 +127,11 @@ def main() -> None:
             f"{workspace}/automation:{workspace}/automation:ro",
         ], mounts
         assert arguments[-2] == image, arguments
-        for variable in ("RENOVATE_AUTOMATION_PATH", "RENOVATE_CANDIDATE_STATE"):
+        for variable in (
+            "RENOVATE_AUTOMATION_PATH",
+            "RENOVATE_CANDIDATE_STATE",
+            "RENOVATE_ANSIBLE_COLLECTION_CHECKSUMS",
+        ):
             assert any(
                 arguments[i : i + 2] == ["--env", variable]
                 for i in range(len(arguments))

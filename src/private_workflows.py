@@ -15,7 +15,7 @@ on:
     - cron: "@CRON@"
   workflow_dispatch:
     inputs:
-      log_level:
+@DISPATCH@      log_level:
         description: Renovate log level
         default: info
         type: choice
@@ -32,7 +32,7 @@ jobs:
     with:
       app-client-id: ${{ vars.RENOVATE_APP_CLIENT_ID }}
       native-automerge: false
-      log_level: ${{ inputs.log_level || 'info' }}
+@OPTIONS@      log_level: ${{ inputs.log_level || 'info' }}
       # A trusted manual run can process urgent updates outside routine windows.
       renovate-config: >-
         ${{ github.event_name == 'workflow_dispatch' && '{"force":{"schedule":["at any time"],"updateNotScheduled":true}}' || '{}' }}
@@ -82,8 +82,25 @@ def render(repository: str, ref: str, version: str) -> dict[str, str]:
         raise ValueError("Use a published semantic version tag")
     policy = json.loads((ROOT / "private/workflows.json").read_text())[repository]
     common = {"@REF@": ref, "@VERSION@": version}
+    dispatch = options = ""
+    if policy.get("ansible_collection_checksums"):
+        dispatch = """      dry_run:
+        description: Plan updates without writing changes
+        type: boolean
+        default: false
+"""
+        options = """      ansible-collection-checksums: true
+      dry-run: ${{ inputs.dry_run || false }}
+"""
     templates = {
-        "renovate.yml": (RENOVATE, {"@CRON@": policy["renovate_cron"]}),
+        "renovate.yml": (
+            RENOVATE,
+            {
+                "@CRON@": policy["renovate_cron"],
+                "@DISPATCH@": dispatch,
+                "@OPTIONS@": options,
+            },
+        ),
         "maintenance.yml": (
             WATCHDOG,
             {

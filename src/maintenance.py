@@ -254,16 +254,51 @@ def issue_body(actionable: dict[str, dict[str, Any]]) -> str | None:
     return "\n".join(lines)[:60000]
 
 
+# Docker-style repository, optional registry port, tag and digest.
+_COMPONENT = r"[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*"
+_LABEL = r"[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?"
+_IMAGE = re.compile(
+    rf"(?:(?:{_LABEL}(?:\.{_LABEL})*|\[[0-9a-fA-F:]+\])(?::[0-9]+)?/)?"
+    rf"{_COMPONENT}(?:/{_COMPONENT})*"
+    r"(?::[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127})?"
+    r"(?:@(?:sha256:[0-9a-f]{64}|sha384:[0-9a-f]{96}|sha512:[0-9a-f]{128}))?"
+)
+_NON_IMAGE = re.compile(
+    r"(?:true|false|yes|no|on|off|null|~|[+-]?[0-9]+(?:\.[0-9]+)?)", re.I
+)
+
+
 def collect_images(
     paths: Sequence[Path], owned: Collection[str], defaults: dict[str, str]
 ) -> list[str]:
     values = {}
+    locations = {}
     for path in paths:
-        for key, value in re.findall(
-            r"^([a-z0-9_]+):\s*([^\n]+)", path.read_text(), re.M
-        ):
-            values[key] = value.split(" #", 1)[0].strip().strip('"').strip("'")
+        for number, line in enumerate(path.read_text().splitlines(), 1):
+            # Only top-level, single-line variables. Never consume the next key
+            # as the value of an empty YAML scalar.
+            match = re.fullmatch(r"""(["']?)([a-zA-Z0-9_]+)\1:[ \t]*(.*)""", line)
+            if not match:
+                continue
+            _, key, raw = match.groups()
+            raw = re.split(r"(?:^|[ \t])#", raw, maxsplit=1)[0].strip()
+            locations[key] = f"{path}:{number}"
+            if key.endswith("_image") and not raw:
+                raise ValueError(
+                    f"Invalid image variable {key} at {locations[key]}: empty YAML value"
+                )
+            values[key] = (
+                raw[1:-1]
+                if len(raw) >= 2 and raw[0] in "\"'" and raw[0] == raw[-1]
+                else raw
+            )
+    for key, default in defaults.items():
+        if not isinstance(default, str):
+            raise ValueError(
+                f"Invalid image variable {key} in image_variable_defaults: expected a string"
+            )
     values.update(defaults)
+    locations.update(dict.fromkeys(defaults, "image_variable_defaults"))
 
     def resolve(value: str, seen: set[str]) -> str:
         def substitute(match: re.Match[str]) -> str:
@@ -286,11 +321,19 @@ def collect_images(
     for key, value in values.items():
         if not key.endswith("_image"):
             continue
-        image = resolve(value, {key})
+        try:
+            image = resolve(value, {key})
+        except ValueError as error:
+            raise ValueError(
+                f"Invalid image variable {key} at {locations[key]}: {error}"
+            ) from error
         if not image:
+            # Optional images may explicitly resolve to an empty string.
             continue
-        if any(character.isspace() for character in image) or image in (">", ">-", "|"):
-            raise ValueError("Invalid image variable: " + key)
+        if _NON_IMAGE.fullmatch(image) or not _IMAGE.fullmatch(image):
+            raise ValueError(
+                f"Invalid image variable {key} at {locations[key]}: expected a container image reference"
+            )
         # Drop tag/digest for ownership matching, retaining registry port syntax.
         repository = image.split("@", 1)[0]
         if ":" in repository.rsplit("/", 1)[-1]:

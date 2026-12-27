@@ -49,6 +49,56 @@ class MaintenanceTests(unittest.TestCase):
                 ["ghcr.io/sigstore/cosign:v3"],
             )
 
+    def test_invalid_image_inputs_fail_before_ownership_filtering(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "vars.yml"
+            for raw in (
+                "false",
+                "True",
+                "null",
+                "15",
+                "[]",
+                "{}",
+                ">",
+                "# missing",
+                "",
+                "repo:",
+                "registry..invalid/repo",
+                "app@sha256:abc",
+                '"{{ flag }}"',
+            ):
+                with self.subTest(raw=raw):
+                    path.write_text(
+                        f"flag: false\nprivate_image: {raw}\nother_image: alpine\n"
+                    )
+                    with self.assertRaisesRegex(
+                        ValueError, r"private_image .*vars.yml:2"
+                    ):
+                        maintenance.collect_images([path], ["false"], {})
+
+    def test_non_string_image_default_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "app_image.*image_variable_defaults"):
+            maintenance.collect_images([], [], {"app_image": False})
+
+    def test_optional_images_and_registry_ports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "vars.yml"
+            image = "registry.example:5000/org/my_app:v1@sha256:" + "a" * 64
+            path.write_text(
+                f"app_image: {image} # pinned\n"
+                + """optional_image: "{{ absent | default('') }}"\n"""
+                + "base_image: alpine\n"
+            )
+            self.assertEqual(
+                maintenance.collect_images([path], [], {}), ["alpine", image]
+            )
+            self.assertEqual(
+                maintenance.collect_images(
+                    [path], ["registry.example:5000/org/my_app"], {}
+                ),
+                ["alpine"],
+            )
+
     def test_unresolved_image_is_an_error_not_silent_omission(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "vars.yml"

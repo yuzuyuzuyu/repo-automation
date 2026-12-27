@@ -24,6 +24,10 @@ if (process.argv[1] && path.basename(process.argv[1]) === 'renovate.js') {
     load('modules/versioning/docker/index.js'), load('types/errors/external-host-error.js'),
     load('modules/versioning/index.js'),
   ]);
+  if (process.env.RENOVATE_ANSIBLE_COLLECTION_CHECKSUMS === 'true') {
+    const { enableCollectionChecksums } = await import('./ansible_collections.mjs');
+    await enableCollectionChecksums(load, fs.realpathSync(process.argv[1]));
+  }
   const policy = JSON.parse(fs.readFileSync(path.join(root, 'config', 'docker-policy.json'), 'utf8'));
   const ownedImages = policy.packageRules.at(-1).matchPackageNames;
   const store = new CandidateStore(process.env.RENOVATE_CANDIDATE_STATE);

@@ -111,6 +111,7 @@ jobs:
         env:
           RENOVATE_AUTOMATION_PATH: ${{ github.workspace }}/automation
           RENOVATE_CANDIDATE_STATE: ${{ runner.temp }}/renovate-candidates/state.json
+          RENOVATE_ANSIBLE_COLLECTION_CHECKSUMS: ${{ inputs.ansible-collection-checksums }}
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           RENOVATE_PLATFORM: github
           # The launcher retries temporary errors only; exhausted retries and
@@ -147,6 +148,10 @@ on:
         description: Renovate logging level
         type: string
         default: info
+      ansible-collection-checksums:
+        description: Update checksums for pinned Ansible collections from upstream GitHub releases
+        type: boolean
+        default: false
       dry-run:
         description: Plan without updating repositories
         type: boolean

@@ -1,5 +1,6 @@
 {
   "yuzuyu": {
+    "ansible_collection_checksums": true,
     "renovate_cron": "23 16 * * 0,3",
     "watchdog_cron": "11 7 * * 1",
     "pin_cron": "13 8 * * 1",

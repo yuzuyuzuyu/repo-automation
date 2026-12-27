@@ -28,6 +28,29 @@ categories, retry allowlist and custom Renovate managers/exceptions.
 See [maintenance behavior](docs/maintenance.md) for remediation windows, quiet
 issue updates, lockfiles, age gates and bounded retries.
 
+## Ansible collection checksums
+
+A caller can pass `ansible-collection-checksums: true` to the shared Renovate
+runner. It applies only to the root `requirements.yml` and requires the matching
+`requirements.collections.sha256` lock. Other repositories keep the standard
+Ansible manager. The opt-in uses GitHub releases from `ansible-collections`,
+with the same version pins, grouping, age and merge rules. The repository
+for `community.library_inventory_filtering_v1` omits the `_v1` suffix.
+
+The pinned Renovate manager adapter checks each proposed source archive against
+its GitHub tag's complete file tree and collection identity in memory. It returns
+the updated SHA-256 lock as a Renovate artifact in the version bump commit.
+Unchanged entries retain their hashes. A different checksum for an already
+proposed release blocks regeneration and requires investigation. Consumer CI
+must independently verify archives against the lock before installation.
+The runner never executes a consumer script to generate checksums.
+
+## Image discovery
+
+Image discovery reserves top-level `*_image` variables for image references.
+Invalid resolved values fail the scan with the source file, line and variable.
+Use a different suffix for booleans. Optional images may resolve to an empty string.
+
 ## Consumer contract
 
 Use Linux runners with Python 3.12 or newer and `gh` available (the hosted Ubuntu
